@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İnteraktif PCA Analizi</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.2.1/math.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-brand">
+                <i class="fas fa-project-diagram brand-icon"></i>
+            </div>
+            <h1><i class="fas fa-chart-line"></i> İnteraktif PCA Analizi</h1>
+            <p>Principal Component Analysis - Adım Adım Görselleştirme</p>
+            <p class="header-subtitle">Herhangi bir CSV dosyasını yükleyin ve PCA'nın matematiğini keşfedin</p>
+            <a href="https://github.com/cagatayuresin/interactive-pca" target="_blank" class="header-github">
+                <i class="fab fa-github"></i>
+                <span>cagatayuresin/interactive-pca</span>
+            </a>
+        </header>
+
+        <!-- File Upload Section -->
+        <section class="upload-section card">
+            <h2><i class="fas fa-upload"></i> CSV Dosyası Yükle</h2>
+            <div class="upload-area" id="uploadArea">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <p>CSV dosyanızı sürükleyip bırakın veya tıklayın</p>
+                <input type="file" id="csvInput" accept=".csv" hidden>
+            </div>
+            <div class="file-info" id="fileInfo"></div>
+            <div class="options">
+                <label>
+                    <input type="checkbox" id="hasHeader" checked>
+                    İlk satır başlık içeriyor
+                </label>
+                <label>
+                    Ayırıcı:
+                    <select id="delimiter">
+                        <option value=",">Virgül (,)</option>
+                        <option value=";">Noktalı virgül (;)</option>
+                        <option value="\t">Tab</option>
+                    </select>
+                </label>
+            </div>
+            <button class="btn primary" id="analyzeBtn" disabled>
+                <i class="fas fa-play"></i> Analizi Başlat
+            </button>
+        </section>
+
+        <!-- Data Preview Section -->
+        <section class="data-preview card" id="dataPreview" style="display: none;">
+            <h2><i class="fas fa-table"></i> Veri Önizleme (İlk 5 Satır)</h2>
+            <div class="table-container" id="previewTable"></div>
+            <div class="column-selection">
+                <h3>Analiz için Sütun Seçimi</h3>
+                <p class="hint">Sadece sayısal sütunlar PCA analizine dahil edilebilir.</p>
+                <div id="columnSelector"></div>
+            </div>
+        </section>
+
+        <!-- Analysis Steps -->
+        <div id="analysisResults" style="display: none;">
+            <!-- Step 1: Raw Data Statistics -->
+            <section class="step-section card" id="step1">
+                <div class="step-header">
+                    <span class="step-number">1</span>
+                    <h2>Ham Veri İstatistikleri</h2>
+                </div>
+                <div class="step-content">
+                    <p class="explanation">
+                        PCA analizine başlamadan önce, ham verilerimizin temel istatistiklerini inceleyelim.
+                    </p>
+                    <div id="rawStats"></div>
+                </div>
+            </section>
+
+            <!-- Step 2: Mean Centering -->
+            <section class="step-section card" id="step2">
+                <div class="step-header">
+                    <span class="step-number">2</span>
+                    <h2>Ortalama Merkezleme (Mean Centering)</h2>
+                </div>
+                <div class="step-content">
+                    <p class="explanation">
+                        Her değişken için ortalamayı hesaplıyoruz ve her değerden bu ortalamayı çıkarıyoruz.
+                        Bu işlem verilerin merkezini orijine taşır.
+                    </p>
+                    <div class="formula">
+                        <strong>Formül:</strong> X<sub>centered</sub> = X - μ
+                    </div>
+                    <div id="meanValues"></div>
+                    <h3>Ortalama Merkezlenmiş Veri (İlk 5 Satır)</h3>
+                    <div id="centeredDataTable"></div>
+                </div>
+            </section>
+
+            <!-- Step 3: Standardization (Optional) -->
+            <section class="step-section card" id="step3">
+                <div class="step-header">
+                    <span class="step-number">3</span>
+                    <h2>Standartlaştırma (Z-Score Normalization)</h2>
+                </div>
+                <div class="step-content">
+                    <p class="explanation">
+                        Değişkenler farklı ölçeklerde olabilir. Standartlaştırma ile tüm değişkenleri 
+                        aynı ölçeğe getiriyoruz (ortalama=0, standart sapma=1).
+                    </p>
+                    <div class="formula">
+                        <strong>Formül:</strong> Z = (X - μ) / σ
+                    </div>
+                    <div id="stdValues"></div>
+                    <h3>Standartlaştırılmış Veri (İlk 5 Satır)</h3>
+                    <div id="standardizedDataTable"></div>
+                </div>
+            </section>
+
+            <!-- Step 4: Covariance Matrix -->
+            <section class="step-section card" id="step4">
+                <div class="step-header">
+                    <span class="step-number">4</span>
+                    <h2>Kovaryans Matrisi</h2>
+                </div>
+                <div class="step-content">
+                    <p class="explanation">
+                        Kovaryans matrisi, değişkenler arasındaki ilişkileri gösterir. 
+                        Pozitif değerler pozitif korelasyonu, negatif değerler negatif korelasyonu gösterir.
+                    </p>
+                    <div class="formula">
+                        <strong>Formül:</strong> Cov(X,Y) = Σ(X<sub>i</sub> - X̄)(Y<sub>i</sub> - Ȳ) / (n-1)
+                    </div>
+                    <h3>Kovaryans Matrisi</h3>
+                    <div id="covarianceMatrix"></div>
+                    <div id="covarianceHeatmap"></div>
+                </div>
+            </section>
+
+            <!-- Step 5: Correlation Matrix -->
+            <section class="step-section card" id="step5">
+                <div class="step-header">
+                    <span class="step-number">5</span>
+                    <h2>Korelasyon Matrisi</h2>
+                </div>
+                <div class="step-content">
+                    <p class="explanation">
+                        Korelasyon matrisi, standartlaştırılmış kovaryans matrisinin bir formudur. 
+                        Değerler -1 ile 1 arasında değişir.
+                    </p>
+                    <div class="formula">
+                        <strong>Formül:</strong> r = Cov(X,Y) / (σ<sub>X</sub> × σ<sub>Y</sub>)
+                    </div>
+                    <h3>Korelasyon Matrisi</h3>
+                    <div id="correlationMatrix"></div>
+                    <div id="correlationHeatmap"></div>
+                </div>
+            </section>
+
+            <!-- Step 6: Eigendecomposition -->
+            <section class="step-section card" id="step6">
+                <div class="step-header">
+                    <span class="step-number">6</span>
+                    <h2>Özdeğer ve Özvektör Hesaplaması</h2>
+                </div>
+                <div class="step-content">
+                    <p class="explanation">
+                        Kovaryans matrisinin özdeğerleri (eigenvalues) ve özvektörleri (eigenvectors) hesaplanır.
+                        Özdeğerler her ana bileşenin açıkladığı varyansı gösterir.
+                    </p>
+                    <div class="formula">
+                        <strong>Formül:</strong> Cov × v = λ × v
+                        <br>
+                        <small>Burada λ özdeğer, v özvektördür.</small>
+                    </div>
+                    <h3>Özdeğerler (Eigenvalues)</h3>
+                    <div id="eigenvaluesTable"></div>
+                    <h3>Özvektörler (Eigenvectors)</h3>
+                    <div id="eigenvectorsTable"></div>
+                </div>
+            </section>
+
+            <!-- Step 7: Explained Variance -->
+            <section class="step-section card" id="step7">
+                <div class="step-header">
+                    <span class="step-number">7</span>
+                    <h2>Açıklanan Varyans & Boyut İndirgeme</h2>
+                </div>
+                <div class="step-content">
+                    <p class="explanation">
+                        Her ana bileşenin toplam varyansın yüzde kaçını açıkladığını hesaplıyoruz.
+                        Kümülatif varyans, kaç bileşenin yeterli olduğunu belirlememize yardımcı olur.
+                    </p>
+                    <div class="formula">
+                        <strong>Formül:</strong> Açıklanan Varyans = λ<sub>i</sub> / Σλ × 100%
+                    </div>
+                    <div id="varianceTable"></div>
+                    
+                    <!-- Dimensionality Reduction Section -->
+                    <div class="dimension-reduction-box">
+                        <h3><i class="fas fa-compress-arrows-alt"></i> PCA'nın Gücü: Boyut İndirgeme</h3>
+                        <p>
+                            PCA'nın bir faydası, temel bileşenlerle ilişkili varyansları inceleyebilmemizdir.
+                        </p>
+                        <ul class="pca-benefits">
+                            <li>Genellikle ilk birkaç (k &lt; m) temel bileşenle ilişkili <strong>büyük varyanslar</strong> ve ardından keskin bir düşüş bulunur.</li>
+                            <li>Bu, en ilginç dinamiklerin yalnızca ilk k boyutta gerçekleştiği sonucuna varmamızı sağlar.</li>
+                            <li>Daha az önemli olan (düşük varyanslı) eksenleri atma sürecine <strong>boyut indirgeme</strong> denir.</li>
+                            <li>Bu süreç, yüksek boyutlu verilerdeki gizli, basitleştirilmiş dinamikleri ortaya çıkarmamıza yardımcı olur.</li>
+                        </ul>
+                    </div>
+                    
+                    <h3><i class="fas fa-chart-bar"></i> Açıklanan Varyans Bar Grafiği (Dirsek Noktası)</h3>
+                    <p class="hint">
+                        <strong>Dirsek Noktası:</strong> Grafikte keskin düşüşün başladığı nokta, önemli bileşenleri seçmek için bir ipucudur.
+                    </p>
+                    <div id="elbowPlot"></div>
+                    
+                    <h3><i class="fas fa-chart-line"></i> Scree Plot</h3>
+                    <div id="screeePlot"></div>
+                    
+                    <h3><i class="fas fa-chart-area"></i> Kümülatif Varyans</h3>
+                    <div id="cumulativeVariancePlot"></div>
+                </div>
+            </section>
+
+            <!-- Step 8: Principal Components -->
+            <section class="step-section card" id="step8">
+                <div class="step-header">
+                    <span class="step-number">8</span>
+                    <h2>Ana Bileşenler (Principal Components)</h2>
+                </div>
+                <div class="step-content">
+                    <p class="explanation">
+                        Orijinal veriyi özvektör matrisine yansıtarak ana bileşen skorlarını elde ediyoruz.
+                        Bu yeni koordinat sisteminde veriler maksimum varyansı gösterecek şekilde döndürülmüştür.
+                    </p>
+                    <div class="formula">
+                        <strong>Formül:</strong> PC = Z × V
+                        <br>
+                        <small>Z: Standartlaştırılmış veri, V: Özvektör matrisi</small>
+                    </div>
+                    <h3>Ana Bileşen Skorları (İlk 5 Satır)</h3>
+                    <div id="pcScoresTable"></div>
+                </div>
+            </section>
+
+            <!-- Step 9: Loadings -->
+            <section class="step-section card" id="step9">
+                <div class="step-header">
+                    <span class="step-number">9</span>
+                    <h2>Yüklemeler (Loadings)</h2>
+                </div>
+                <div class="step-content">
+                    <p class="explanation">
+                        Yüklemeler, orijinal değişkenlerin her ana bileşene olan katkısını gösterir.
+                        Yüksek mutlak değerli yüklemeler, o değişkenin ilgili bileşenle güçlü ilişkisini gösterir.
+                    </p>
+                    <h3>Loading Matrisi</h3>
+                    <div id="loadingsTable"></div>
+                    <div id="loadingsHeatmap"></div>
+                </div>
+            </section>
+
+            <!-- Step 10: PCA Intuition - Variance Maximization -->
+            <section class="step-section card" id="step10">
+                <div class="step-header">
+                    <span class="step-number">10</span>
+                    <h2>PCA Sezgiselliği: Varyansı Maksimize Eden Yön</h2>
+                </div>
+                <div class="step-content">
+                    <p class="explanation">
+                        <strong>Sezgisel Cevap: "En Önemli" Bilgi Nerede Saklıdır?</strong><br><br>
+                        İyi ölçümler yaptığımızı varsayarsak, ölçüm uzayımızdaki en büyük varyansa sahip yönlerin, 
+                        ilgilendiğimiz dinamikleri içerdiğini varsayarız. Verideki en geniş yayılım (en yüksek varyans), 
+                        verinin ana hareket yönünü gösterir. Bu yönden sapmalar ise gürültüdür.
+                    </p>
+                    <div class="formula">
+                        <strong>Sinyal-Gürültü Oranı (SNR):</strong> SNR = σ²(sinyal) / σ²(gürültü)
+                    </div>
+                    <h3>Varyans Maksimizasyonu: PCA Sezgiselliği</h3>
+                    <p class="hint">İlk iki değişken üzerinde en yüksek varyans yönü (PC1) gösterilmektedir.</p>
+                    <div id="pcaIntuitionPlot"></div>
+                </div>
+            </section>
+
+            <!-- Step 11: Before/After Transformation -->
+            <section class="step-section card" id="step11">
+                <div class="step-header">
+                    <span class="step-number">11</span>
+                    <h2>Bakış Açısını Değiştirmek: Önce ve Sonra</h2>
+                </div>
+                <div class="step-content">
+                    <p class="explanation">
+                        <strong>Varyansı Maksimize Eden Yönü Bulmak</strong><br><br>
+                        Verimizdeki en yüksek varyansın yönü, genellikle ölçtüğümüz orijinal eksenler 
+                        (örneğin x ve y eksenleri) değildir. Amacımız, bu naif temeli, verinin en uzun 
+                        eksenine paralel olacak şekilde döndürmektir. Bu yeni yön (p*), sistemin ana dinamiğini ortaya çıkarır.
+                    </p>
+                    <div class="before-after-container vertical">
+                        <div class="before-after-plot">
+                            <h4><i class="fas fa-arrows-alt"></i> Önce (Orijinal Eksenler)</h4>
+                            <p class="plot-subtitle">Orijinal Eksenler (Naïve Baz)</p>
+                            <div id="beforeTransformPlot"></div>
+                        </div>
+                        <div class="before-after-plot">
+                            <h4><i class="fas fa-sync-alt"></i> Sonra (Temel Bileşenler)</h4>
+                            <p class="plot-subtitle">Temel Bileşenler Bazı</p>
+                            <div id="afterTransformPlot"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Step 12: Visualizations -->
+            <section class="step-section card" id="step12">
+                <div class="step-header">
+                    <span class="step-number">12</span>
+                    <h2>İnteraktif Görselleştirmeler</h2>
+                </div>
+                <div class="step-content">
+                    <div class="visualization-tabs">
+                        <button class="tab-btn active" data-tab="scatter2d">2D Scatter Plot</button>
+                        <button class="tab-btn" data-tab="scatter3d">3D Scatter Plot</button>
+                        <button class="tab-btn" data-tab="biplot">Biplot</button>
+                    </div>
+                    <div class="tab-content active" id="scatter2d">
+                        <div class="plot-controls">
+                            <label>X Ekseni: <select id="xAxis"></select></label>
+                            <label>Y Ekseni: <select id="yAxis"></select></label>
+                        </div>
+                        <div id="scatter2dPlot"></div>
+                    </div>
+                    <div class="tab-content" id="scatter3d">
+                        <div class="plot-controls">
+                            <label>X: <select id="xAxis3d"></select></label>
+                            <label>Y: <select id="yAxis3d"></select></label>
+                            <label>Z: <select id="zAxis3d"></select></label>
+                        </div>
+                        <div id="scatter3dPlot"></div>
+                    </div>
+                    <div class="tab-content" id="biplot">
+                        <div id="biplotPlot"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Export Section -->
+            <section class="export-section card">
+                <h2><i class="fas fa-download"></i> Sonuçları İndir</h2>
+                <div class="export-buttons">
+                    <button class="btn" id="exportPCScores">
+                        <i class="fas fa-file-csv"></i> PC Skorları (CSV)
+                    </button>
+                    <button class="btn" id="exportLoadings">
+                        <i class="fas fa-file-csv"></i> Yüklemeler (CSV)
+                    </button>
+                    <button class="btn" id="exportEigenvalues">
+                        <i class="fas fa-file-csv"></i> Özdeğerler (CSV)
+                    </button>
+                    <button class="btn" id="exportFullReport">
+                        <i class="fas fa-file-alt"></i> Tam Rapor (JSON)
+                    </button>
+                    <button class="btn" id="exportPDF">
+                        <i class="fas fa-file-pdf"></i> PDF Raporu
+                    </button>
+                </div>
+            </section>
+        </div>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <div class="footer-content">
+                <div class="footer-brand">
+                    <i class="fas fa-project-diagram"></i>
+                    <span>Interactive PCA Analyzer</span>
+                </div>
+                <div class="footer-links">
+                    <a href="https://github.com/cagatayuresin" target="_blank">
+                        <i class="fab fa-github"></i> @cagatayuresin
+                    </a>
+                    <a href="https://github.com/cagatayuresin/interactive-pca" target="_blank">
+                        <i class="fas fa-code-branch"></i> Repository
+                    </a>
+                    <a href="https://github.com/cagatayuresin/interactive-pca/issues" target="_blank">
+                        <i class="fas fa-bug"></i> Issues
+                    </a>
+                </div>
+                <p class="footer-copyright">
+                    © 2025 Çağatay Üresin | Developed with ❤️ for Data Science
+                </p>
+            </div>
+        </footer>
+    </div>
+
+    <script src="js/utils.js"></script>
+    <script src="js/csvParser.js"></script>
+    <script src="js/pca.js"></script>
+    <script src="js/visualizations.js"></script>
+    <script src="js/export.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
