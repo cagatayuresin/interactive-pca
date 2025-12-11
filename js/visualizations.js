@@ -540,6 +540,62 @@ const Visualizations = {
     },
 
     /**
+     * Create Feature Importance Bar Chart
+     */
+    createFeatureImportancePlot(featureImportance, containerId) {
+        // Sort by importance (descending)
+        const sorted = [...featureImportance].sort((a, b) => b.importance - a.importance);
+        
+        const colors = sorted.map((_, i) => {
+            if (i < 3) return '#1e3a5f'; // Top 3 - navy
+            return '#415a77'; // Others - lighter navy
+        });
+
+        const trace = {
+            x: sorted.map(f => f.importance),
+            y: sorted.map(f => f.name),
+            type: 'bar',
+            orientation: 'h',
+            marker: {
+                color: colors,
+                line: {
+                    color: '#0d1b2a',
+                    width: 1
+                }
+            },
+            text: sorted.map(f => `${f.importance.toFixed(1)}%`),
+            textposition: 'outside',
+            textfont: {
+                size: 11,
+                color: '#1a2a3a'
+            },
+            hovertemplate: '%{y}<br>Önem: %{x:.2f}%<extra></extra>'
+        };
+
+        const layout = {
+            ...this.defaultLayout,
+            title: {
+                text: 'Özellik Önem Sıralaması',
+                font: { size: 16 }
+            },
+            xaxis: {
+                title: 'Önem Skoru (%)',
+                gridcolor: '#e2e8f0',
+                range: [0, Math.max(...sorted.map(f => f.importance)) * 1.2]
+            },
+            yaxis: {
+                title: '',
+                gridcolor: '#e2e8f0',
+                autorange: 'reversed'
+            },
+            margin: { l: 120, r: 60, t: 50, b: 50 },
+            showlegend: false
+        };
+
+        Plotly.newPlot(containerId, [trace], layout, this.defaultConfig);
+    },
+
+    /**
      * Create PCA Intuition Plot - Shows data with principal direction line
      * Like the first image: scatter plot with the main variance direction
      */

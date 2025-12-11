@@ -53,17 +53,23 @@ Herhangi bir CSV dosyasına Principal Component Analysis (PCA) uygulayan, adım 
    - Loading matrisi
    - Loadings heatmap
 
-10. **PCA Sezgiselliği: Varyansı Maksimize Eden Yön** 
+10. **Özellik Önem Analizi (Feature Importance)** 🆕
+    - Her özelliğin PCA'ya katkısının hesaplanması
+    - Önem sıralaması bar grafiği
+    - Otomatik bulgular ve öneriler
+    - En önemli ve en az önemli özellikler
+
+11. **PCA Sezgiselliği: Varyansı Maksimize Eden Yön** 
     - Sinyal-Gürültü Oranı (SNR) açıklaması
     - PC1 ve PC2 yönlerinin görselleştirilmesi
     - Varyans maksimizasyonu grafiği
 
-11. **Bakış Açısını Değiştirmek: Önce ve Sonra** 
+12. **Bakış Açısını Değiştirmek: Önce ve Sonra** 
     - Orijinal eksenler (Naïve Baz) görünümü
     - Temel bileşenler bazı görünümü
     - Dönüşüm karşılaştırması
 
-12. **İnteraktif Görselleştirmeler**
+13. **İnteraktif Görselleştirmeler**
     - 2D Scatter Plot (seçilebilir eksenler)
     - 3D Scatter Plot (interaktif döndürme)
     - Biplot (skorlar + yüklemeler)

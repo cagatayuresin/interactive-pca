@@ -259,6 +259,7 @@
         displayExplainedVariance();
         displayPCScores();
         displayLoadings();
+        displayFeatureImportance();
         displayPCAIntuition();
         displayBeforeAfterTransform();
         setupVisualizations();
@@ -475,7 +476,53 @@
         Visualizations.createLoadingsHeatmap(loadings, headers, 'loadingsHeatmap');
     }
 
-    // Step 10: PCA Intuition - Variance Maximization Plot
+    // Step 10: Feature Importance
+    function displayFeatureImportance() {
+        const { featureImportance, headers } = pcaResults;
+        
+        // Create importance table with bars
+        let tableHTML = '<div class="importance-list">';
+        
+        featureImportance.forEach((feature, index) => {
+            const rankClass = index < 3 ? 'top-3' : 'other';
+            tableHTML += `
+                <div class="importance-bar">
+                    <span class="importance-rank ${rankClass}">${feature.rank}</span>
+                    <span class="importance-bar-label">${feature.name}</span>
+                    <div class="importance-bar-container">
+                        <div class="importance-bar-track">
+                            <div class="importance-bar-fill" style="width: ${feature.importance}%;"></div>
+                        </div>
+                        <span class="importance-bar-value">${feature.importance.toFixed(1)}%</span>
+                    </div>
+                </div>
+            `;
+        });
+        
+        tableHTML += '</div>';
+        document.getElementById('featureImportanceTable').innerHTML = tableHTML;
+        
+        // Create bar chart
+        Visualizations.createFeatureImportancePlot(featureImportance, 'featureImportancePlot');
+        
+        // Generate insights
+        const top3 = featureImportance.slice(0, 3);
+        const bottom = featureImportance[featureImportance.length - 1];
+        const top3Total = top3.reduce((sum, f) => sum + f.importance, 0);
+        
+        let insightsHTML = `
+            <h4><i class="fas fa-lightbulb"></i> Önemli Bulgular</h4>
+            <ul>
+                <li><span class="highlight">${top3[0].name}</span> en önemli özellik olup, toplam varyansın <span class="highlight">%${top3[0].importance.toFixed(1)}</span>'ini açıklamaktadır.</li>
+                <li>En önemli 3 özellik (<span class="highlight">${top3.map(f => f.name).join(', ')}</span>) birlikte varyansın <span class="highlight">%${top3Total.toFixed(1)}</span>'ini açıklamaktadır.</li>
+                <li><span class="highlight">${bottom.name}</span> en az katkı sağlayan özellik olup, sadece <span class="highlight">%${bottom.importance.toFixed(1)}</span> katkı sağlamaktadır.</li>
+                ${featureImportance.length > 4 ? `<li>Boyut indirgeme yapılacaksa, düşük önemli özellikler (<%5) çıkarılabilir.</li>` : ''}
+            </ul>
+        `;
+        document.getElementById('importanceInsights').innerHTML = insightsHTML;
+    }
+
+    // Step 11: PCA Intuition - Variance Maximization Plot
     function displayPCAIntuition() {
         const { standardizedData, eigenvectors, means, headers } = pcaResults;
         
@@ -492,7 +539,7 @@
         );
     }
 
-    // Step 11: Before/After Transformation Plots
+    // Step 12: Before/After Transformation Plots
     function displayBeforeAfterTransform() {
         const { pcScores, headers } = pcaResults;
         
@@ -513,7 +560,7 @@
         );
     }
 
-    // Step 12: Setup interactive visualizations
+    // Step 13: Setup interactive visualizations
     function setupVisualizations() {
         const { pcScores, loadings, headers, p } = pcaResults;
         const numPCs = Math.min(p, pcScores[0].length);
@@ -559,6 +606,162 @@
         const xIdx = parseInt(document.getElementById('xAxis').value);
         const yIdx = parseInt(document.getElementById('yAxis').value);
         Visualizations.create2DScatter(pcaResults.pcScores, xIdx, yIdx, 'scatter2dPlot');
+        
+        // Otomatik scatter plot yorumlama
+        analyzeScatterPattern(pcaResults.pcScores, xIdx, yIdx);
+    }
+    
+    function analyzeScatterPattern(pcScores, xIdx, yIdx) {
+        const container = document.getElementById('scatterAnalysis');
+        if (!container) return;
+        
+        const xData = pcScores.map(row => row[xIdx]);
+        const yData = pcScores.map(row => row[yIdx]);
+        const n = xData.length;
+        
+        // İstatistiksel hesaplamalar
+        const xMean = xData.reduce((a, b) => a + b, 0) / n;
+        const yMean = yData.reduce((a, b) => a + b, 0) / n;
+        const xStd = Math.sqrt(xData.reduce((sum, x) => sum + Math.pow(x - xMean, 2), 0) / n);
+        const yStd = Math.sqrt(yData.reduce((sum, y) => sum + Math.pow(y - yMean, 2), 0) / n);
+        
+        // Korelasyon hesaplama
+        let correlation = 0;
+        for (let i = 0; i < n; i++) {
+            correlation += (xData[i] - xMean) * (yData[i] - yMean);
+        }
+        correlation = correlation / (n * xStd * yStd);
+        
+        // Aykırı değer tespiti (3 sigma kuralı)
+        const outliers = [];
+        for (let i = 0; i < n; i++) {
+            const zX = Math.abs((xData[i] - xMean) / xStd);
+            const zY = Math.abs((yData[i] - yMean) / yStd);
+            if (zX > 2.5 || zY > 2.5) {
+                outliers.push(i + 1);
+            }
+        }
+        
+        // Kümeleme analizi (basit sezgisel)
+        const spreadX = (Math.max(...xData) - Math.min(...xData)) / xStd;
+        const spreadY = (Math.max(...yData) - Math.min(...yData)) / yStd;
+        const spreadRatio = Math.max(spreadX, spreadY) / Math.min(spreadX, spreadY);
+        
+        // Varyans açıklama oranları (individual içinde yüzde olarak)
+        const variances = pcaResults.explainedVariance.individual || [];
+        const pc1Var = (variances[xIdx] || 0) / 100; // Yüzdeyi orana çevir
+        const pc2Var = (variances[yIdx] || 0) / 100;
+        const totalVar = pc1Var + pc2Var;
+        
+        // Yorumlar oluştur
+        let insights = [];
+        
+        // Varyans yorumu
+        if (totalVar >= 0.8) {
+            insights.push({
+                type: 'success',
+                icon: 'fa-check-circle',
+                text: `Bu iki bileşen toplam varyansın %${(totalVar * 100).toFixed(1)}'ini açıklıyor - çok iyi bir temsil!`
+            });
+        } else if (totalVar >= 0.5) {
+            insights.push({
+                type: 'info',
+                icon: 'fa-info-circle',
+                text: `Bu iki bileşen varyansın %${(totalVar * 100).toFixed(1)}'ini açıklıyor - makul düzeyde temsil.`
+            });
+        } else {
+            insights.push({
+                type: 'warning',
+                icon: 'fa-exclamation-triangle',
+                text: `Bu iki bileşen varyansın yalnızca %${(totalVar * 100).toFixed(1)}'ini açıklıyor - diğer bileşenleri de inceleyin.`
+            });
+        }
+        
+        // Korelasyon yorumu
+        if (Math.abs(correlation) < 0.1) {
+            insights.push({
+                type: 'success',
+                icon: 'fa-arrows-alt',
+                text: 'Bileşenler arasında korelasyon yok (r=' + correlation.toFixed(3) + ') - PCA doğru çalışıyor, bileşenler ortogonal.'
+            });
+        } else if (Math.abs(correlation) > 0.3) {
+            insights.push({
+                type: 'warning',
+                icon: 'fa-link',
+                text: 'Dikkat: Görünür korelasyon (r=' + correlation.toFixed(3) + ') - bu veri yapısından kaynaklanıyor olabilir.'
+            });
+        }
+        
+        // Yayılım yorumu
+        if (spreadRatio > 3) {
+            insights.push({
+                type: 'info',
+                icon: 'fa-arrows-alt-h',
+                text: 'Veri bir eksende daha fazla yayılım gösteriyor - bu eksendeki varyans daha yüksek.'
+            });
+        }
+        
+        // Aykırı değer yorumu
+        if (outliers.length > 0) {
+            const outlierText = outliers.length <= 5 
+                ? `Gözlem ${outliers.join(', ')}` 
+                : `${outliers.length} gözlem`;
+            insights.push({
+                type: 'warning',
+                icon: 'fa-exclamation-circle',
+                text: `Potansiyel aykırı değerler tespit edildi: ${outlierText}. Bu noktaları incelemeniz önerilir.`
+            });
+        } else {
+            insights.push({
+                type: 'success',
+                icon: 'fa-check',
+                text: 'Belirgin aykırı değer tespit edilmedi - veri homojen dağılıyor.'
+            });
+        }
+        
+        // Küme/dağılım yorumu
+        if (spreadRatio < 1.5 && Math.abs(correlation) < 0.1) {
+            insights.push({
+                type: 'info',
+                icon: 'fa-circle',
+                text: 'Veri noktaları dairesel/düzgün dağılım gösteriyor - homojen bir yapı var.'
+            });
+        }
+        
+        // HTML oluştur
+        let html = '<h4><i class="fas fa-robot"></i> Otomatik Dağılım Analizi</h4>';
+        html += '<div class="scatter-insights">';
+        
+        insights.forEach(insight => {
+            html += `
+                <div class="insight-item insight-${insight.type}">
+                    <i class="fas ${insight.icon}"></i>
+                    <span>${insight.text}</span>
+                </div>
+            `;
+        });
+        
+        html += '</div>';
+        
+        // Özet istatistikler
+        html += `
+            <div class="scatter-stats">
+                <div class="stat-item">
+                    <span class="stat-label">Veri Sayısı:</span>
+                    <span class="stat-value">${n}</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Korelasyon:</span>
+                    <span class="stat-value">${correlation.toFixed(4)}</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Toplam Açıklanan Varyans:</span>
+                    <span class="stat-value">%${(totalVar * 100).toFixed(2)}</span>
+                </div>
+            </div>
+        `;
+        
+        container.innerHTML = html;
     }
 
     function update3DPlot() {

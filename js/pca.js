@@ -45,6 +45,9 @@ const PCA = {
         // Step 9: Loadings
         const loadings = this.calculateLoadings(eigenvectors, eigenvalues);
 
+        // Step 10: Feature Importance
+        const featureImportance = this.calculateFeatureImportance(loadings, explainedVariance.individual, headers);
+
         return {
             rawStats,
             means,
@@ -58,6 +61,7 @@ const PCA = {
             explainedVariance,
             pcScores,
             loadings,
+            featureImportance,
             n,
             p,
             headers
@@ -341,5 +345,50 @@ const PCA = {
             if (cumulative[i] >= 80) return i + 1;
         }
         return cumulative.length;
+    },
+
+    /**
+     * Calculate Feature Importance based on loadings and explained variance
+     * This shows how much each original feature contributes to the PCA
+     */
+    calculateFeatureImportance(loadings, explainedVariance, headers) {
+        const p = loadings.length;
+        const importance = [];
+
+        for (let j = 0; j < p; j++) {
+            let score = 0;
+            
+            // Weight each loading by the explained variance of that PC
+            for (let k = 0; k < p; k++) {
+                // Use absolute loading squared * variance explained
+                score += Math.pow(Math.abs(loadings[j][k]), 2) * (explainedVariance[k] / 100);
+            }
+            
+            importance.push({
+                name: headers[j],
+                importance: score * 100, // Convert to percentage
+                loadings: loadings[j].map((l, i) => ({
+                    pc: `PC${i + 1}`,
+                    loading: l,
+                    absLoading: Math.abs(l)
+                }))
+            });
+        }
+
+        // Normalize to 100%
+        const total = importance.reduce((sum, f) => sum + f.importance, 0);
+        importance.forEach(f => {
+            f.importance = (f.importance / total) * 100;
+        });
+
+        // Sort by importance
+        importance.sort((a, b) => b.importance - a.importance);
+
+        // Add rank
+        importance.forEach((f, i) => {
+            f.rank = i + 1;
+        });
+
+        return importance;
     }
 };

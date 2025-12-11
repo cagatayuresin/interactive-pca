@@ -265,10 +265,44 @@
                 </div>
             </section>
 
-            <!-- Step 10: PCA Intuition - Variance Maximization -->
+            <!-- Step 10: Feature Importance -->
             <section class="step-section card" id="step10">
                 <div class="step-header">
                     <span class="step-number">10</span>
+                    <h2>Özellik Önem Analizi (Feature Importance)</h2>
+                </div>
+                <div class="step-content">
+                    <p class="explanation">
+                        <strong>Hangi Özellik Ne Kadar Önemli?</strong><br><br>
+                        Her özelliğin PCA'daki genel katkısını hesaplıyoruz. Bu analiz, hangi değişkenlerin 
+                        verideki varyansı en çok açıkladığını gösterir. Önemlilik skoru, her özelliğin tüm 
+                        ana bileşenlere olan katkısının ağırlıklı ortalamasıdır.
+                    </p>
+                    <div class="formula">
+                        <strong>Formül:</strong> Importance<sub>j</sub> = Σ (|loading<sub>ij</sub>|² × explained_variance<sub>i</sub>)
+                        <br>
+                        <small>Her özelliğin katkısı, ilgili bileşenin açıkladığı varyansla ağırlıklandırılır.</small>
+                    </div>
+                    
+                    <div class="feature-importance-container">
+                        <div class="importance-section">
+                            <h3><i class="fas fa-sort-amount-down"></i> Özellik Önem Sıralaması</h3>
+                            <div id="featureImportanceTable"></div>
+                        </div>
+                        <div class="importance-section">
+                            <h3><i class="fas fa-chart-bar"></i> Özellik Katkı Grafiği</h3>
+                            <div id="featureImportancePlot"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="importance-insights" id="importanceInsights"></div>
+                </div>
+            </section>
+
+            <!-- Step 11: PCA Intuition - Variance Maximization -->
+            <section class="step-section card" id="step11">
+                <div class="step-header">
+                    <span class="step-number">11</span>
                     <h2>PCA Sezgiselliği: Varyansı Maksimize Eden Yön</h2>
                 </div>
                 <div class="step-content">
@@ -287,10 +321,10 @@
                 </div>
             </section>
 
-            <!-- Step 11: Before/After Transformation -->
-            <section class="step-section card" id="step11">
+            <!-- Step 12: Before/After Transformation -->
+            <section class="step-section card" id="step12">
                 <div class="step-header">
-                    <span class="step-number">11</span>
+                    <span class="step-number">12</span>
                     <h2>Bakış Açısını Değiştirmek: Önce ve Sonra</h2>
                 </div>
                 <div class="step-content">
@@ -315,13 +349,66 @@
                 </div>
             </section>
 
-            <!-- Step 12: Visualizations -->
-            <section class="step-section card" id="step12">
+            <!-- Step 13: Visualizations -->
+            <section class="step-section card" id="step13">
                 <div class="step-header">
-                    <span class="step-number">12</span>
+                    <span class="step-number">13</span>
                     <h2>İnteraktif Görselleştirmeler</h2>
                 </div>
                 <div class="step-content">
+                    <!-- Scatter Plot Interpretation Guide -->
+                    <div class="interpretation-guide">
+                        <h3><i class="fas fa-graduation-cap"></i> Scatter Plot Nasıl Yorumlanır?</h3>
+                        <div class="guide-grid">
+                            <div class="guide-item">
+                                <div class="guide-icon clusters">
+                                    <i class="fas fa-object-group"></i>
+                                </div>
+                                <div class="guide-content">
+                                    <h4>Kümeler (Clusters)</h4>
+                                    <p>Birbirine yakın noktalar benzer özelliklere sahip gözlemleri temsil eder. Net ayrılmış kümeler, veride farklı grupların varlığını gösterir.</p>
+                                </div>
+                            </div>
+                            <div class="guide-item">
+                                <div class="guide-icon outliers">
+                                    <i class="fas fa-dot-circle"></i>
+                                </div>
+                                <div class="guide-content">
+                                    <h4>Aykırı Değerler (Outliers)</h4>
+                                    <p>Ana kümeden uzakta duran noktalar aykırı değerlerdir. Bunlar özel durumları, hataları veya ilginç gözlemleri temsil edebilir.</p>
+                                </div>
+                            </div>
+                            <div class="guide-item">
+                                <div class="guide-icon spread">
+                                    <i class="fas fa-expand-arrows-alt"></i>
+                                </div>
+                                <div class="guide-content">
+                                    <h4>Yayılım (Spread)</h4>
+                                    <p><strong>PC1 ekseninde</strong> geniş yayılım = Verideki en önemli varyasyon bu yönde. <strong>PC2'de dar</strong> yayılım = İkincil varyasyon daha az.</p>
+                                </div>
+                            </div>
+                            <div class="guide-item">
+                                <div class="guide-icon correlation">
+                                    <i class="fas fa-chart-line"></i>
+                                </div>
+                                <div class="guide-content">
+                                    <h4>Dağılım Şekli</h4>
+                                    <p><strong>Dairesel:</strong> Değişkenler bağımsız. <strong>Eliptik/Çizgisel:</strong> Güçlü korelasyon var. <strong>Çoklu küme:</strong> Alt gruplar mevcut.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="guide-examples">
+                            <h4><i class="fas fa-lightbulb"></i> Pratik Yorumlama İpuçları</h4>
+                            <ul>
+                                <li><strong>Noktalar merkezde yoğunlaşmış:</strong> Veriler homojen, benzer özellikler gösteriyor.</li>
+                                <li><strong>2-3 ayrı küme görünüyor:</strong> Veride doğal gruplar var (örn: farklı türler, kategoriler).</li>
+                                <li><strong>Tek bir nokta çok uzakta:</strong> Bu bir aykırı değer - incelenmeli veya çıkarılmalı.</li>
+                                <li><strong>PC1'de çok yayılım, PC2'de az:</strong> İlk bileşen veriyi iyi özetliyor, boyut indirgeme etkili olabilir.</li>
+                                <li><strong>Tüm eksenlerde eşit yayılım:</strong> Tüm bileşenler önemli, boyut indirgeme zor olabilir.</li>
+                            </ul>
+                        </div>
+                    </div>
+
                     <div class="visualization-tabs">
                         <button class="tab-btn active" data-tab="scatter2d">2D Scatter Plot</button>
                         <button class="tab-btn" data-tab="scatter3d">3D Scatter Plot</button>
@@ -333,6 +420,8 @@
                             <label>Y Ekseni: <select id="yAxis"></select></label>
                         </div>
                         <div id="scatter2dPlot"></div>
+                        <div id="scatterAnalysis" class="scatter-analysis"></div>
+                        <div class="plot-interpretation" id="scatterInterpretation"></div>
                     </div>
                     <div class="tab-content" id="scatter3d">
                         <div class="plot-controls">
@@ -343,6 +432,9 @@
                         <div id="scatter3dPlot"></div>
                     </div>
                     <div class="tab-content" id="biplot">
+                        <div class="biplot-guide">
+                            <p><i class="fas fa-info-circle"></i> <strong>Biplot Okuma:</strong> Oklar değişkenlerin yönünü gösterir. Aynı yöne bakan oklar pozitif korelasyonu, zıt yönler negatif korelasyonu temsil eder. Ok uzunluğu değişkenin o bileşene katkısını gösterir.</p>
+                        </div>
                         <div id="biplotPlot"></div>
                     </div>
                 </div>
